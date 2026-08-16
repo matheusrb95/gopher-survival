@@ -1,31 +1,33 @@
 package game
 
-import "github.com/hajimehoshi/ebiten/v2"
+import (
+	"math"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/matheusrb95/gopher-survival/internal/core"
+)
+
+const rotationSpeed = 0.02
 
 type Game struct {
-	gopherImage *ebiten.Image
-}
-
-func NewGame(gopherImage *ebiten.Image) *Game {
-	return &Game{gopherImage: gopherImage}
+	engine *core.Engine
+	logo   *core.Node2D
 }
 
 func (g *Game) Update() error {
-	return nil
+	g.logo.SetRotation(g.logo.GetRotation() + rotationSpeed)
+
+	if g.logo.GetRotation() >= 2*math.Pi {
+		g.logo.SetRotation(0)
+	}
+
+	return g.engine.Update()
 }
 
 func (g *Game) Draw(screen *ebiten.Image) {
-	gopherWidth := float64(g.gopherImage.Bounds().Dx())
-	gopherHeight := float64(g.gopherImage.Bounds().Dy())
-
-	x := (float64(Settings.ScreenWidth) - gopherWidth) / 2
-	y := (float64(Settings.ScreenHeight) - gopherHeight) / 2
-
-	op := &ebiten.DrawImageOptions{}
-	op.GeoM.Translate(x, y)
-	screen.DrawImage(g.gopherImage, op)
+	g.engine.Draw(screen)
 }
 
 func (g *Game) Layout(outsideWidth, outsideHeight int) (int, int) {
-	return Settings.ScreenWidth, Settings.ScreenHeight
+	return g.engine.Layout(outsideWidth, outsideHeight)
 }
