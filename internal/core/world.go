@@ -1,17 +1,59 @@
 package core
 
-import "github.com/hajimehoshi/ebiten/v2"
+import (
+	"sort"
+
+	"github.com/hajimehoshi/ebiten/v2"
+)
+
+const DefaultLayerIndex = 0
 
 type World struct {
-	rootScene SceneNode
+	rootScene  SceneNode
+	layerRoots []SceneNode
+	drawLayers *Layers
+	drawTarget *ebiten.Image
 }
 
-func NewWorld() *World {
-	return &World{rootScene: NewNode("root")}
+func NewWorld(w, h uint) *World {
+	return &World{
+		rootScene:  NewNode("root"),
+		layerRoots: make([]SceneNode, 0),
+		drawLayers: NewLayers(),
+	}
+}
+
+func (w *World) AddNodeToLayer(node SceneNode, layerIndex int) {
+	if layerIndex < 0 {
+		return
+	}
+
+	for layerIndex >= len(w.layerRoots) {
+		root := NewNode("layer_root")
+		w.layerRoots = append(w.layerRoots, root)
+		w.rootScene.AddChildren(root)
+	}
+
+	w.layerRoots[layerIndex].AddChildren(node)
 }
 
 func (w *World) AddNodeToDefaultLayer(node SceneNode) {
-	w.rootScene.AddChildren(node)
+	w.AddNodeToLayer(node, DefaultLayerIndex)
+}
+
+func (w *World) RemoveNode(node SceneNode) bool {
+	parent := node.GetParent()
+	if parent == nil {
+		return false
+	}
+
+	if !parent.DetachChild(node) {
+		return false
+	}
+
+	node.AttachParent(nil)
+
+	return true
 }
 
 func (w *World) Update() {
@@ -29,38 +71,44 @@ func (w *World) updateNode(node SceneNode) {
 }
 
 func (w *World) Draw(target *ebiten.Image) {
-	w.drawNodes(w.rootScene, ebiten.GeoM{}, target)
+	w.drawTarget = target
+	for i := range w.layerRoots {
+		w.drawNodes(w.layerRoots[i], i)
+	}
+
+	w.drawLayers.DrawAll()
 }
 
-func (w *World) drawNodes(node SceneNode, parentGeoM ebiten.GeoM, target *ebiten.Image) {
+func (w *World) drawNodes(node SceneNode, layerIndex int) {
 	if node == nil {
 		return
 	}
 
+	children := node.GetChildren()
+	sort.Slice(children, func(i, j int) bool {
+		var li, lj int
+		if d, ok := children[i].(Drawable); ok {
+			li = d.GetLayer()
+		}
+
+		if d, ok := children[j].(Drawable); ok {
+			lj = d.GetLayer()
+		}
+
+		return li > lj
+	})
+
+	for _, child := range children {
+		w.drawNodes(child, layerIndex)
+	}
+
 	if drawable, ok := node.(Drawable); ok {
-		op := &ebiten.DrawImageOptions{}
-		op.GeoM = buildGeoMFromTransform(drawable.GetWorldTransform())
-		drawable.Draw(target, op)
+		op := ebiten.DrawImageOptions{}
+		if tr, ok := node.(Transformable); ok {
+			op.GeoM = buildGeoMFromTransform(tr.GetWorldTransform())
+		}
+		w.drawLayers.AddNode(layerIndex, drawable, w.drawTarget, op)
 	}
-
-	for _, child := range node.GetChildren() {
-		w.drawNodes(child, ebiten.GeoM{}, target)
-	}
-}
-
-func (w *World) RemoveNode(node SceneNode) bool {
-	parent := node.GetParent()
-	if parent == nil {
-		return false
-	}
-
-	if !parent.DetachChild(node) {
-		return false
-	}
-
-	node.AttachParent(nil)
-
-	return true
 }
 
 func buildGeoMFromTransform(t Transform) ebiten.GeoM {

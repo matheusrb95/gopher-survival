@@ -1,8 +1,6 @@
 package game
 
 import (
-	"math"
-
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/matheusrb95/gopher-survival/internal/core"
 )
@@ -11,16 +9,34 @@ const rotationSpeed = 0.02
 
 type Game struct {
 	engine *core.Engine
-	logo   *core.Node2D
+	player *Player
+}
+
+func NewGame() *Game {
+	engine := core.NewEngine()
+	rm := core.NewResourceManager()
+
+	loadTextures(rm)
+
+	world := engine.World()
+
+	setupTilemap(world, rm)
+
+	player := NewPlayer(world, rm, float64(Settings.ScreenWidth/2), float64(Settings.ScreenHeight/2))
+
+	return &Game{engine: engine, player: player}
+}
+
+func Run() error {
+	g := NewGame()
+
+	ebiten.SetWindowSize(Settings.ScreenWidth, Settings.ScreenHeight)
+	ebiten.SetWindowTitle("Chapter 3: Resource Manager, Layers, Sprites")
+
+	return ebiten.RunGame(g)
 }
 
 func (g *Game) Update() error {
-	g.logo.SetRotation(g.logo.GetRotation() + rotationSpeed)
-
-	if g.logo.GetRotation() >= 2*math.Pi {
-		g.logo.SetRotation(0)
-	}
-
 	return g.engine.Update()
 }
 

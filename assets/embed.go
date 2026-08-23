@@ -1,6 +1,6 @@
 package assets
 
-import _ "embed"
+import "embed"
 
-//go:embed golang_icon.png
-var GopherPNG []byte
+//go:embed sprites
+var FS embed.FS

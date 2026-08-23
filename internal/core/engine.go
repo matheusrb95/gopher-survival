@@ -3,14 +3,19 @@ package core
 import "github.com/hajimehoshi/ebiten/v2"
 
 type Engine struct {
-	world *World
+	world    *World
+	resource *ResourceManager
 }
 
 func NewEngine() *Engine {
-	return &Engine{world: NewWorld()}
+	return &Engine{
+		world:    NewWorld(640, 480),
+		resource: NewResourceManager(),
+	}
 }
 
-func (e *Engine) World() *World { return e.world }
+func (e *Engine) World() *World                     { return e.world }
+func (e *Engine) ResourceManager() *ResourceManager { return e.resource }
 
 func (e *Engine) Update() error {
 	e.world.Update()
